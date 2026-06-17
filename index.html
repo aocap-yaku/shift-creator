@@ -332,7 +332,7 @@
       <h3 id="staffBoxTitle">スタッフを追加</h3>
       <div class="row">
         <div class="field"><label>名前</label><input type="text" id="stName" placeholder="例：田中"></div>
-        <div class="field"><label>職種</label><select id="stRole"><option value="yaku">薬剤師</option><option value="jimu">事務員</option><option value="other">その他</option></select></div>
+        <div class="field"><label>職種（自由入力）</label><input type="text" id="stRole" placeholder="例：薬剤師" list="roleList" style="width:140px"><datalist id="roleList"></datalist></div>
         <div class="field"><label>希望日数</label><input type="number" id="stTarget" min="0" value="20"></div>
       </div>
       <div class="field" style="margin-top:14px"><label>勤務できる曜日（押して選択）</label><div class="weekday-pick" id="stDays"></div></div>
@@ -367,7 +367,8 @@
       <div class="row">
         <div class="field"><label>1日あたり最低人数</label><input type="number" id="ruleMin" min="0" value="1"></div>
         <div class="field"><label>連勤上限（日）</label><input type="number" id="ruleStreak" min="1" value="6"></div>
-        <label class="chk" style="margin-top:20px"><input type="checkbox" id="ruleYaku" checked> 薬剤師の常時在籍を確認</label>
+        <label class="chk" style="margin-top:20px"><input type="checkbox" id="ruleRoleChk" checked> 指定職種の常時在籍を確認</label>
+        <div class="field"><label>確認する職種</label><select id="ruleRole"></select></div>
         <button class="red sm" onclick="generate()" style="margin-top:14px">反映して再生成</button>
       </div>
     </div>
@@ -377,7 +378,7 @@
     </div>
     <div id="calArea"></div>
     <div id="listArea" class="hide"></div>
-    <div class="legend">職種色：<span class="tag yaku">薬剤師</span> <span class="tag jimu">事務員</span> <span class="tag other">その他</span>　／　枠名の <span style="color:var(--half)">½</span> は半休枠</div>
+    <div class="legend" id="roleLegend"></div>
     <div class="legend" id="slotLegend"></div>
     <div id="warnArea"></div>
     <div class="countbar" id="countBar"></div>
@@ -387,7 +388,33 @@
 
 <script>
 const WD=["日","月","火","水","木","金","土"];
-const ROLE={yaku:"薬剤師",jimu:"事務員",other:"その他"};
+// role color palette (pastel); assigned in order roles first appear
+const ROLE_COLORS=[
+  {bg:"#ffd0e4",fg:"#c14077"}, // pink
+  {bg:"#c9f0d8",fg:"#2f8f5b"}, // green
+  {bg:"#ffe1a8",fg:"#9a6a12"}, // amber
+  {bg:"#bfe3ff",fg:"#2c6da3"}, // sky
+  {bg:"#e6d4ff",fg:"#7a4fc0"}, // lavender
+  {bg:"#ffd9c2",fg:"#bf6a35"}, // peach
+  {bg:"#d4f0ee",fg:"#2f8a82"}, // teal
+  {bg:"#f0d4e8",fg:"#a84a8a"}, // rose
+];
+function roleColor(role){
+  const list=[...new Set(staff.map(s=>s.role).filter(Boolean))];
+  let i=list.indexOf(role);
+  if(i<0)i=0;
+  return ROLE_COLORS[i%ROLE_COLORS.length];
+}
+function refreshRoleControls(){
+  const roles=[...new Set(staff.map(s=>s.role).filter(Boolean))];
+  // datalist suggestions
+  document.getElementById("roleList").innerHTML=roles.map(r=>`<option value="${r}">`).join("");
+  // warning role select
+  const sel=document.getElementById("ruleRole");
+  const cur=sel.value;
+  sel.innerHTML=roles.map(r=>`<option value="${r}">${r}</option>`).join("")||'<option value="">（職種なし）</option>';
+  if(roles.includes(cur))sel.value=cur;
+}
 let slots=[], staff=[], grid=null, current=1;
 let editSlot=-1, editStaff=-1;
 
@@ -503,9 +530,9 @@ function commitStaff(){
   if(!name){alert("氏名を入力してください");return;}
   const days=readPick(document.getElementById("stDays"));
   const off=document.getElementById("stOff").value.split(",").map(x=>parseInt(x.trim())).filter(x=>!isNaN(x));
-  const obj={name,role:document.getElementById("stRole").value,days:days.length?days:[0,1,2,3,4,5,6],off,target:+document.getElementById("stTarget").value||0};
+  const obj={name,role:document.getElementById("stRole").value.trim()||"スタッフ",days:days.length?days:[0,1,2,3,4,5,6],off,target:+document.getElementById("stTarget").value||0};
   if(editStaff>=0){staff[editStaff]=obj;editStaff=-1;}else{staff.push(obj);}
-  resetStaffForm();renderStaff();
+  resetStaffForm();renderStaff();refreshRoleControls();
 }
 function editStaffRow(i){
   editStaff=i;const s=staff[i];
@@ -524,20 +551,21 @@ function editStaffRow(i){
 function cancelStaffEdit(){editStaff=-1;resetStaffForm();}
 function resetStaffForm(){
   document.getElementById("stName").value="";document.getElementById("stOff").value="";
-  document.getElementById("stRole").value="yaku";document.getElementById("stTarget").value=20;
+  document.getElementById("stRole").value="";document.getElementById("stTarget").value=20;
   setPick(document.getElementById("stDays"),[0,1,2,3,4,5,6]);
   document.getElementById("staffBoxTitle").textContent="スタッフを追加";
   document.getElementById("staffAddBtn").textContent="＋ このスタッフを追加";
   document.getElementById("staffCancelBtn").classList.add("hide");
   document.getElementById("staffBox").classList.remove("editing");
 }
-function delStaff(i){if(editStaff===i)cancelStaffEdit();staff.splice(i,1);renderStaff();}
+function delStaff(i){if(editStaff===i)cancelStaffEdit();staff.splice(i,1);renderStaff();refreshRoleControls();}
 function renderStaff(){
   const tb=document.querySelector("#staffTable tbody");tb.innerHTML="";
   document.getElementById("staffEmpty").style.display=staff.length?"none":"block";
   staff.forEach((s,i)=>{
     const tr=document.createElement("tr");
-    tr.innerHTML=`<td>${s.name}</td><td><span class="tag ${s.role}">${ROLE[s.role]}</span></td><td>${s.days.map(d=>WD[d]).join("")}</td><td><div class="chips">${s.off.map(d=>`<span class="chip">${d}日</span>`).join("")||'―'}</div></td><td>${s.target}日</td><td style="white-space:nowrap"><button class="ghost tiny" onclick="editStaffRow(${i})">編集</button> <button class="ghost tiny" onclick="delStaff(${i})">削除</button></td>`;
+    const c=roleColor(s.role);
+    tr.innerHTML=`<td>${s.name}</td><td><span class="tag" style="background:${c.bg};color:${c.fg}">${s.role}</span></td><td>${s.days.map(d=>WD[d]).join("")}</td><td><div class="chips">${s.off.map(d=>`<span class="chip">${d}日</span>`).join("")||'―'}</div></td><td>${s.target}日</td><td style="white-space:nowrap"><button class="ghost tiny" onclick="editStaffRow(${i})">編集</button> <button class="ghost tiny" onclick="delStaff(${i})">削除</button></td>`;
     tb.appendChild(tr);
   });
 }
@@ -616,7 +644,8 @@ function renderList(year,month,closed,daysInMonth){
 
   let bodyRows="";
   staff.forEach((s,idx)=>{
-    let row=`<tr><td class="mx-name"><span class="pp ${s.role}">${s.name}</span></td>`;
+    const rc=roleColor(s.role);
+    let row=`<tr><td class="mx-name"><span style="color:${rc.fg};font-weight:800">${s.name}</span></td>`;
     for(let d=1;d<=daysInMonth;d++){
       const wd=new Date(year,month-1,d).getDay();
       if(grid[d]===null){row+=`<td class="mx-cell closed" data-col="${d}">休</td>`;continue;}
@@ -640,6 +669,10 @@ function renderList(year,month,closed,daysInMonth){
   // slot color legend
   const leg=slots.map((slot,si)=>{const c=slotColor(si);return `<span class="tag" style="background:${c.bg};color:${c.fg}">${slot.name}${slot.half?' ½':''}</span>`;}).join(" ");
   document.getElementById("slotLegend").innerHTML="一覧表の枠色： "+leg+"　／　休＝定休日";
+  // role color legend
+  const roles=[...new Set(staff.map(s=>s.role).filter(Boolean))];
+  const rleg=roles.map(r=>{const c=roleColor(r);return `<span class="tag" style="background:${c.bg};color:${c.fg}">${r}</span>`;}).join(" ");
+  document.getElementById("roleLegend").innerHTML="職種色： "+rleg+"　／　枠名の ½ は半休枠";
 }
 
 function applyFlags(){
@@ -662,7 +695,7 @@ function renderCalendar(year,month,closed,daysInMonth){
     }else{
       let body="";
       slots.forEach((slot,si)=>{
-        const names=(grid[d][si]||[]).map(idx=>`<span class="pp ${staff[idx].role}">${staff[idx].name}</span>`).join("、")||'<span class="hint">―</span>';
+        const names=(grid[d][si]||[]).map(idx=>{const rc=roleColor(staff[idx].role);return `<span style="color:${rc.fg};font-weight:700">${staff[idx].name}</span>`;}).join("、")||'<span class="hint">―</span>';
         body+=`<div class="slot-line"><span class="slot-name ${slot.half?'half':''}">${slot.name}</span> ${names}</div>`;
       });
       html+=`<td class="${cls}" data-day="${d}"><div class="dnum">${d}</div><div class="assign">${body}</div></td>`;
@@ -678,13 +711,14 @@ function renderCalendar(year,month,closed,daysInMonth){
 function checkWarnings(year,month,daysInMonth){
   const minN=+document.getElementById("ruleMin").value||0;
   const streakMax=+document.getElementById("ruleStreak").value||99;
-  const checkYaku=document.getElementById("ruleYaku").checked;
+  const checkRole=document.getElementById("ruleRoleChk").checked;
+  const targetRole=document.getElementById("ruleRole").value;
   const warns=[];
   for(let d=1;d<=daysInMonth;d++){
     if(grid[d]===null)continue;
     const all=Object.values(grid[d]).flat();
     if(all.length<minN){warns.push(`${d}日：人員${all.length}名（最低${minN}名を下回る）`);flagDay(d);}
-    if(checkYaku&&!all.some(idx=>staff[idx].role==="yaku")){warns.push(`${d}日：薬剤師が不在`);flagDay(d);}
+    if(checkRole&&targetRole&&!all.some(idx=>staff[idx].role===targetRole)){warns.push(`${d}日：${targetRole}が不在`);flagDay(d);}
   }
   staff.forEach((s,idx)=>{
     let run=0,start=0;
@@ -702,15 +736,18 @@ function renderCounts(cnt){document.getElementById("countBar").textContent="勤�
 function openRules(){document.getElementById("rulePanel").classList.toggle("hide");}
 
 /* ---------- persistence ---------- */
-function snapshot(){return{year:+document.getElementById("year").value,month:+document.getElementById("month").value,closed:readPick(document.getElementById("closedDays")),ruleMin:+document.getElementById("ruleMin").value,ruleStreak:+document.getElementById("ruleStreak").value,ruleYaku:document.getElementById("ruleYaku").checked,slots,staff,grid};}
+function snapshot(){return{year:+document.getElementById("year").value,month:+document.getElementById("month").value,closed:readPick(document.getElementById("closedDays")),ruleMin:+document.getElementById("ruleMin").value,ruleStreak:+document.getElementById("ruleStreak").value,ruleRoleChk:document.getElementById("ruleRoleChk").checked,ruleRole:document.getElementById("ruleRole").value,slots,staff,grid};}
 function restore(s){
   document.getElementById("year").value=s.year;document.getElementById("month").value=s.month;
-  document.getElementById("ruleMin").value=s.ruleMin;document.getElementById("ruleStreak").value=s.ruleStreak;document.getElementById("ruleYaku").checked=s.ruleYaku!==false;
+  document.getElementById("ruleMin").value=s.ruleMin;document.getElementById("ruleStreak").value=s.ruleStreak;
   setPick(document.getElementById("closedDays"),s.closed||[]);
   slots=(s.slots||[]).map(x=>({half:false,...x}));
-  staff=(s.staff||[]).map(x=>({role:x.role||"yaku",...x}));
+  const OLD={yaku:"薬剤師",jimu:"事務員",other:"その他"};
+  staff=(s.staff||[]).map(x=>{const r=x.role||"スタッフ";return {...x,role:OLD[r]||r};});
   grid=s.grid||null;
-  renderSlots();renderStaff();
+  renderSlots();renderStaff();refreshRoleControls();
+  document.getElementById("ruleRoleChk").checked=s.ruleRoleChk!==false;
+  if(s.ruleRole){const sel=document.getElementById("ruleRole");if([...sel.options].some(o=>o.value===s.ruleRole))sel.value=s.ruleRole;}
   if(grid){
     const dim=new Date(s.year,s.month,0).getDate();go(4);
     flaggedDays=new Set();
@@ -725,7 +762,7 @@ function loadLocal(){const raw=localStorage.getItem("pharmashift");if(!raw){aler
 function exportJSON(){const s=snapshot();const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:"application/json"}));a.download=`pharmashift_${s.year}_${s.month}.json`;a.click();}
 function importJSON(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=ev=>{try{restore(JSON.parse(ev.target.result));}catch(err){alert("読込失敗: "+err.message);}};r.readAsText(f);e.target.value="";}
 
-renderSlots();renderStaff();go(1);
+renderSlots();renderStaff();refreshRoleControls();go(1);
 </script>
 </body>
 </html>
