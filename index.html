@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>シフト作成 — 月間シフト自動生成</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&family=Zen+Maru+Gothic:wght@500;700&display=swap');
+  :root{
+    --pink:#ff9ec4;        /* main pink */
+    --pink-deep:#f06ba0;   /* accent / buttons */
+    --mint:#a8e6d3;        /* mint */
+    --mint-deep:#5fc9ab;
+    --lav:#c9b8f0;         /* lavender */
+    --lav-deep:#9d82d8;
+    --cream:#fff6fb;       /* page bg */
+    --card:#ffffff;
+    --line:#ffd9ea;        /* soft pink border */
+    --ink:#6b5566;         /* warm brown-grey text */
+    --muted:#b79caa;
+    --yellow:#ffe1a8;
+    --warn-bg:#fff3d6;--warn-line:#ffcf6b;
+    --ok:#5fc9ab;
+    --off-bg:#ffe1ee;
+    --done:#8fd9c4;
+    --half:#b9a4ea;
+    --sky:#bfe3ff;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;color:var(--ink);
+    background:
+      radial-gradient(circle at 12% 8%, #fff2c910 0 22px, transparent 23px) ,
+      linear-gradient(160deg,#fff0f7 0%, #f3fbf7 55%, #f6f0ff 100%);
+    background-attachment:fixed;
+    font-family:"M PLUS Rounded 1c","Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;
+    line-height:1.65;
+  }
+  /* floating background dots */
+  body::before{
+    content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+    background-image:
+      radial-gradient(circle, #ffc9e0 3px, transparent 4px),
+      radial-gradient(circle, #b9ecdc 3px, transparent 4px),
+      radial-gradient(circle, #d8c9f5 3px, transparent 4px);
+    background-size:140px 140px,200px 200px,170px 170px;
+    background-position:0 0,70px 90px,30px 50px;
+    opacity:.4;
+  }
+  header{
+    text-align:center;padding:26px 20px 22px;
+    background:linear-gradient(135deg,var(--pink) 0%, var(--lav) 100%);
+    border-bottom:5px dotted #fff;
+    border-radius:0 0 34px 34px;
+    box-shadow:0 6px 0 #ffffff80, 0 10px 24px #f06ba033;
+    position:relative;
+  }
+  header h1{
+    margin:0;font-size:2rem;font-weight:800;color:#fff;letter-spacing:.06em;
+    text-shadow:0 2px 0 #f06ba0, 0 3px 6px #00000018;
+  }
+  header h1::before{content:"♡ ";font-size:1.4rem;vertical-align:.15em;}
+  header h1::after{content:" ♡";font-size:1.4rem;vertical-align:.15em;}
+  header p{margin:6px 0 0;font-size:.84rem;color:#fff;font-weight:500;text-shadow:0 1px 1px #f06ba055;}
+  .wrap{max-width:1080px;margin:0 auto;padding:24px 22px 90px;}
+
+  /* ---- stepper ---- */
+  .stepper{display:flex;margin:6px 0 28px;}
+  .step{flex:1;text-align:center;position:relative;}
+  .step .dot{
+    width:48px;height:48px;border-radius:50%;margin:0 auto 7px;
+    background:#fff;border:3px solid var(--line);color:var(--muted);
+    display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.15rem;
+    transition:.25s;box-shadow:0 3px 0 #ffd9ea;
+  }
+  .step .lbl{font-size:.8rem;color:var(--muted);font-weight:700;}
+  .step.active .dot{background:var(--pink-deep);border-color:#fff;color:#fff;transform:scale(1.12);box-shadow:0 4px 0 #d44e87,0 6px 12px #f06ba055;}
+  .step.active .lbl{color:var(--pink-deep);}
+  .step.done .dot{background:var(--mint-deep);border-color:#fff;color:#fff;box-shadow:0 3px 0 #46a78d;}
+  .step.done .dot::after{content:"";}
+  .step.done .lbl{color:var(--mint-deep);}
+  .step::after{content:"";position:absolute;top:23px;left:50%;width:100%;height:4px;background:var(--line);z-index:-1;border-radius:4px;}
+  .step:last-child::after{display:none;}
+  .step.done::after{background:var(--mint);}
+
+  /* ---- card ---- */
+  .card{
+    background:var(--card);border:3px solid var(--line);border-radius:28px;
+    padding:26px 28px;margin-bottom:22px;
+    box-shadow:0 6px 0 #ffe7f2, 0 12px 28px #f06ba01a;
+    position:relative;
+  }
+  .card::before{
+    content:"";position:absolute;top:-13px;left:34px;width:24px;height:24px;
+    background:var(--pink);border-radius:50% 50% 50% 0;transform:rotate(45deg);
+    box-shadow:0 0 0 3px #fff;
+  }
+  .card h2{margin:0 0 4px;font-size:1.3rem;color:var(--pink-deep);font-weight:800;}
+  .card .sub{margin:0 0 20px;font-size:.86rem;color:var(--muted);font-weight:500;}
+  .hide{display:none;}
+
+  label{font-size:.8rem;color:var(--muted);display:block;margin-bottom:5px;font-weight:700;}
+  input,select{
+    font-family:inherit;font-size:.96rem;padding:10px 13px;font-weight:500;color:var(--ink);
+    border:2.5px solid var(--line);border-radius:14px;background:#fffafd;
+  }
+  input:focus,select:focus{outline:none;border-color:var(--pink);box-shadow:0 0 0 4px #ffd9ea80;}
+  input[type=number]{width:92px;}
+  input[type=text]{width:160px;}
+  .field{margin-bottom:4px;}
+  .row{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-end;}
+
+  button{
+    cursor:pointer;border:none;border-radius:18px;padding:12px 24px;font-size:.92rem;font-weight:800;
+    background:var(--lav-deep);color:#fff;transition:.15s;font-family:inherit;
+    box-shadow:0 4px 0 #7a64b8;
+  }
+  button:hover{transform:translateY(-1px);filter:brightness(1.04);}
+  button:active{transform:translateY(3px);box-shadow:0 1px 0 #7a64b8;}
+  button.red{background:var(--pink-deep);box-shadow:0 4px 0 #d44e87;}
+  button.ghost{background:#fff;color:var(--pink-deep);border:2.5px solid var(--pink);box-shadow:0 4px 0 #ffd0e4;}
+  button.sm{padding:8px 15px;font-size:.8rem;border-radius:14px;}
+  button.big{padding:15px 36px;font-size:1.05rem;border-radius:22px;}
+  button.tiny{padding:5px 12px;font-size:.74rem;border-radius:11px;box-shadow:0 3px 0 #ffd0e4;}
+
+  .nav{display:flex;justify-content:space-between;margin-top:14px;}
+  .nav .spacer{flex:1;}
+
+  .weekday-pick{display:flex;gap:8px;flex-wrap:wrap;}
+  .weekday-pick label{
+    display:inline-flex;align-items:center;justify-content:center;width:46px;height:44px;margin:0;
+    border:2.5px solid var(--line);border-radius:14px;cursor:pointer;font-size:.92rem;font-weight:700;
+    color:var(--muted);background:#fffafd;transition:.14s;user-select:none;box-shadow:0 3px 0 #ffe7f2;
+  }
+  .weekday-pick label:hover{transform:translateY(-1px);}
+  .weekday-pick label.on{background:var(--mint);color:#3f8f78;border-color:#fff;box-shadow:0 3px 0 #8fd9c4;}
+  .weekday-pick label.off-on{background:var(--pink);color:#fff;border-color:#fff;box-shadow:0 3px 0 #f06ba0;}
+  .weekday-pick input{display:none;}
+
+  .chk{display:inline-flex;align-items:center;gap:7px;font-size:.88rem;color:var(--ink);cursor:pointer;font-weight:700;}
+  .chk input{width:auto;transform:scale(1.3);accent-color:var(--pink-deep);}
+
+  table{border-collapse:separate;border-spacing:0;width:100%;font-size:.88rem;}
+  .staff-table{border:2.5px solid var(--line);border-radius:18px;overflow:hidden;}
+  .staff-table th,.staff-table td{border-bottom:2px solid var(--line);padding:10px 12px;text-align:left;vertical-align:middle;}
+  .staff-table th{background:var(--lav);color:#fff;font-weight:800;}
+  .staff-table tr:last-child td{border-bottom:none;}
+  .staff-table tr:nth-child(even) td{background:#fff6fb;}
+  .tag{display:inline-block;font-size:.72rem;padding:3px 11px;border-radius:12px;background:var(--lav-deep);color:#fff;font-weight:700;}
+  .tag.yaku{background:var(--pink-deep);}
+  .tag.jimu{background:var(--mint-deep);}
+  .tag.other{background:#f0b86e;}
+  .tag.half{background:var(--half);}
+  .chips{display:flex;flex-wrap:wrap;gap:5px;}
+  .chip{font-size:.74rem;padding:3px 9px;border-radius:10px;background:var(--off-bg);color:var(--pink-deep);font-weight:700;}
+  .empty-note{font-size:.84rem;color:var(--muted);padding:18px;text-align:center;border:2.5px dashed var(--line);border-radius:18px;font-weight:500;background:#fffafd;}
+  .empty-note::before{content:"⊹ ";}.empty-note::after{content:" ⊹";}
+
+  .addbox{background:linear-gradient(135deg,#fff6fb,#f3fbf7);border:2.5px solid var(--line);border-radius:20px;padding:18px 20px;margin-top:18px;}
+  .addbox h3{margin:0 0 14px;font-size:.98rem;color:var(--pink-deep);font-weight:800;}
+  .addbox h3::before{content:"✿ ";}
+  .addbox.editing{border-color:var(--pink);box-shadow:0 0 0 4px #ffd9ea66;}
+
+  .slot-item{display:flex;gap:10px;align-items:center;padding:11px 12px;margin-bottom:8px;border:2px solid var(--line);border-radius:16px;background:#fffafd;}
+
+  /* ---- calendar ---- */
+  .cal{border-collapse:separate;border-spacing:4px;width:100%;table-layout:fixed;}
+  .cal th{background:var(--lav);color:#fff;font-weight:800;padding:9px;font-size:.82rem;border-radius:12px;}
+  .cal td{border:2px solid var(--line);border-radius:14px;vertical-align:top;height:106px;padding:5px 6px;background:#fffdfe;}
+  .cal td.empty{background:transparent;border:none;}
+  .cal .dnum{font-size:.82rem;color:var(--muted);font-weight:700;}
+  .cal td.sun .dnum{color:var(--pink-deep);}
+  .cal td.sat .dnum{color:var(--lav-deep);}
+  .cal td.flag{background:var(--warn-bg);border-color:var(--warn-line);}
+  .cal td.flag .dnum::after{content:" ⚠";}
+  .assign{font-size:.76rem;margin-top:3px;}
+  .slot-line{margin-top:3px;}
+  .slot-name{color:var(--lav-deep);font-weight:800;font-size:.72rem;}
+  .slot-name.half::after{content:" ½";color:var(--half);}
+  .pp{font-size:.74rem;font-weight:700;}
+  .pp.yaku{color:var(--pink-deep);}
+  .pp.jimu{color:var(--mint-deep);}
+  .pp.other{color:#e09a3e;}
+
+  .warnbox{background:var(--warn-bg);border:2.5px solid var(--warn-line);border-radius:18px;padding:16px 18px;margin-top:20px;font-size:.86rem;}
+  .warnbox h3{margin:0 0 8px;font-size:.96rem;color:#e08a2e;font-weight:800;}
+  .warnbox ul{margin:4px 0 0;padding-left:20px;}
+  .warnbox li{margin:3px 0;}
+  .ok-msg{color:var(--ok);font-size:.96rem;font-weight:800;margin-top:16px;}
+  .ok-msg::before{content:"₊˚ ";}
+  .countbar{font-size:.84rem;color:var(--muted);margin-top:16px;font-weight:500;background:#fff6fb;border-radius:14px;padding:10px 14px;}
+  .hint{font-size:.78rem;color:var(--muted);font-weight:500;}
+  .legend{font-size:.76rem;color:var(--muted);margin-top:10px;font-weight:500;}
+
+  .result-actions{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0;}
+
+  @media print{
+    header,.stepper,.nav,.result-actions,button,.card.noprint{display:none !important;}
+    body{background:#fff;}body::before{display:none;}
+    .wrap{max-width:none;padding:0;}
+    .card{border:none;box-shadow:none;padding:0;margin:0;}
+    .card::before{display:none;}
+    .cal td{height:auto;}.printtitle{display:block !important;}
+  }
+  .printtitle{display:none;font-size:1.4rem;margin-bottom:12px;color:var(--pink-deep);font-weight:800;}
+  @media(max-width:640px){.cal td{height:auto;font-size:.72rem;}.row{gap:12px;}header h1{font-size:1.6rem;}}
+
+  /* ---- time slider ---- */
+  .time-readout{font-size:1.15rem;font-weight:800;color:var(--pink-deep);margin-bottom:10px;}
+  .slider-wrap{position:relative;height:40px;}
+  .slider-track{position:absolute;top:18px;left:0;right:0;height:8px;border-radius:8px;background:var(--line);}
+  .slider-fill{position:absolute;top:18px;height:8px;border-radius:8px;background:linear-gradient(90deg,var(--pink),var(--lav));}
+  .slider-wrap input[type=range]{
+    position:absolute;top:8px;left:0;width:100%;height:24px;margin:0;background:none;-webkit-appearance:none;appearance:none;pointer-events:none;
+  }
+  .slider-wrap input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;width:28px;height:28px;border-radius:50%;
+    background:#fff;border:4px solid var(--pink-deep);cursor:pointer;pointer-events:auto;
+    box-shadow:0 3px 8px #f06ba055;
+  }
+  .slider-wrap input[type=range]::-moz-range-thumb{
+    width:28px;height:28px;border-radius:50%;background:#fff;border:4px solid var(--pink-deep);cursor:pointer;pointer-events:auto;box-shadow:0 3px 8px #f06ba055;
+  }
+  #slotEnd::-webkit-slider-thumb{border-color:var(--lav-deep);}
+  #slotEnd::-moz-range-thumb{border-color:var(--lav-deep);}
+  .slider-scale{display:flex;justify-content:space-between;font-size:.7rem;color:var(--muted);margin-top:6px;font-weight:700;}
+
+  /* ---- view tabs ---- */
+  .viewtabs{display:flex;gap:8px;margin-bottom:16px;}
+  .viewtab{
+    padding:9px 22px;border-radius:16px 16px 0 0;border:2.5px solid var(--line);border-bottom:none;
+    background:#fff6fb;color:var(--muted);font-weight:800;font-size:.9rem;cursor:pointer;font-family:inherit;
+    box-shadow:none;
+  }
+  .viewtab:active{transform:none;}
+  .viewtab.on{background:var(--pink-deep);color:#fff;border-color:var(--pink-deep);}
+
+  /* ---- matrix (Excel-style) list view ---- */
+  .mxwrap{overflow-x:auto;border:2.5px solid var(--line);border-radius:18px;}
+  table.mx{border-collapse:collapse;width:100%;font-size:.8rem;}
+  table.mx th,table.mx td{border:1.5px solid var(--line);text-align:center;padding:5px 4px;white-space:nowrap;}
+  table.mx thead th{background:var(--lav);color:#fff;font-weight:800;position:sticky;top:0;}
+  .mx-name{background:var(--lav-deep)!important;color:#fff;font-weight:800;text-align:left!important;padding:6px 12px!important;position:sticky;left:0;z-index:2;min-width:84px;}
+  tbody .mx-name{background:#fff6fb!important;}
+  tbody .mx-name .pp{font-weight:800;}
+  .mx-day{min-width:30px;}
+  .mx-day .mx-wd{display:block;font-size:.66rem;font-weight:700;opacity:.9;}
+  .mx-day.sun{background:var(--pink);}
+  .mx-day.sat{background:#8fb8e0;}
+  .mx-day.cday{background:#c9bcd6;}
+  .mx-cell{font-weight:800;color:var(--muted);height:34px;}
+  .mx-cell.sun{background:#fff2f8;}
+  .mx-cell.sat{background:#f1f8ff;}
+  .mx-cell.closed{background:#f4eef7;color:#b9a4c8;font-weight:500;}
+  .mx-cell.flagcol{outline:2px solid var(--warn-line);outline-offset:-2px;}
+  th.mx-day.flagcol{background:var(--warn-line);}
+  .mx-half{font-size:.7rem;color:inherit;opacity:.8;margin-left:1px;}
+</style>
+
+</head>
+<body>
+<header>
+  <h1>シフト作成</h1>
+  <p>3ステップでらくらく♪ 月間シフトを自動作成 — 希望休はかならず守ります</p>
+</header>
+
+<div class="wrap">
+
+  <div class="stepper" id="stepper">
+    <div class="step" data-s="1"><div class="dot">1</div><div class="lbl">対象月</div></div>
+    <div class="step" data-s="2"><div class="dot">2</div><div class="lbl">シフト枠</div></div>
+    <div class="step" data-s="3"><div class="dot">3</div><div class="lbl">スタッフ</div></div>
+    <div class="step" data-s="4"><div class="dot">4</div><div class="lbl">完成</div></div>
+  </div>
+
+  <!-- STEP 1 -->
+  <div class="card" data-panel="1">
+    <h2>① いつのシフトを作る？</h2>
+    <p class="sub">対象の月と、お店の定休日を選んでください。</p>
+    <div class="row">
+      <div class="field"><label>年</label><input type="number" id="year" min="2024" max="2100"></div>
+      <div class="field"><label>月</label><input type="number" id="month" min="1" max="12"></div>
+    </div>
+    <div class="field" style="margin-top:18px">
+      <label>定休日（押すと赤くなり、その曜日は割り当てません）</label>
+      <div class="weekday-pick" id="closedDays"></div>
+    </div>
+    <div class="nav"><span class="spacer"></span><button class="red" onclick="go(2)">次へ：シフト枠 →</button></div>
+  </div>
+
+  <!-- STEP 2 -->
+  <div class="card hide" data-panel="2">
+    <h2>② どんな勤務枠がある？</h2>
+    <p class="sub">早番・遅番などの勤務枠を登録します。午前のみ等の半日枠は「半休扱い」にチェックすると勤務日数を0.5でカウントします。</p>
+    <div id="slotList"></div>
+    <div class="addbox" id="slotBox">
+      <h3 id="slotBoxTitle">枠を追加</h3>
+      <div class="row">
+        <div class="field"><label>名称</label><input type="text" id="slotName" placeholder="例：早番"></div>
+        <div class="field"><label>必要人数</label><input type="number" id="slotNeed" min="1" value="1"></div>
+        <label class="chk" style="margin-bottom:9px"><input type="checkbox" id="slotHalf"> 半休扱い（0.5日）</label>
+      </div>
+      <div class="field" style="margin-top:16px;width:100%;max-width:460px">
+        <label>勤務時間（ツマミを動かして開始・終了を選ぶ／15分刻み）</label>
+        <div class="time-readout"><span id="timeStart">8:30</span> 〜 <span id="timeEnd">17:30</span></div>
+        <div class="slider-wrap" id="sliderWrap">
+          <div class="slider-track"></div>
+          <div class="slider-fill" id="sliderFill"></div>
+          <input type="range" id="slotStart" min="0" max="96" step="1" value="34">
+          <input type="range" id="slotEnd" min="0" max="96" step="1" value="70">
+        </div>
+        <div class="slider-scale"><span>0:00</span><span>6:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+      </div>
+      <div style="margin-top:12px">
+        <button class="red sm" id="slotAddBtn" onclick="commitSlot()">＋ 追加</button>
+        <button class="ghost sm hide" id="slotCancelBtn" onclick="cancelSlotEdit()">編集をやめる</button>
+      </div>
+    </div>
+    <div class="nav"><button class="ghost" onclick="go(1)">← 戻る</button><span class="spacer"></span><button class="red" onclick="go(3)">次へ：スタッフ →</button></div>
+  </div>
+
+  <!-- STEP 3 -->
+  <div class="card hide" data-panel="3">
+    <h2>③ スタッフを登録しよう</h2>
+    <p class="sub">勤務できる曜日と希望休を入れると、希望休はかならず外して割り当てます。各行の「編集」で後から直せます。</p>
+    <table class="staff-table" id="staffTable">
+      <thead><tr><th>名前</th><th>職種</th><th>勤務可能曜日</th><th>希望休</th><th>希望日数</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <div id="staffEmpty" class="empty-note" style="margin-top:12px">まだスタッフがいません。下のフォームから追加してください。</div>
+    <div class="addbox" id="staffBox">
+      <h3 id="staffBoxTitle">スタッフを追加</h3>
+      <div class="row">
+        <div class="field"><label>名前</label><input type="text" id="stName" placeholder="例：田中"></div>
+        <div class="field"><label>職種</label><select id="stRole"><option value="yaku">薬剤師</option><option value="jimu">事務員</option><option value="other">その他</option></select></div>
+        <div class="field"><label>希望日数</label><input type="number" id="stTarget" min="0" value="20"></div>
+      </div>
+      <div class="field" style="margin-top:14px"><label>勤務できる曜日（押して選択）</label><div class="weekday-pick" id="stDays"></div></div>
+      <div class="field" style="margin-top:14px"><label>希望休（日にちをカンマ区切り 例：3,10,17）</label><input type="text" id="stOff" placeholder="3,10,17" style="width:200px"></div>
+      <div style="margin-top:14px">
+        <button class="red sm" id="staffAddBtn" onclick="commitStaff()">＋ このスタッフを追加</button>
+        <button class="ghost sm hide" id="staffCancelBtn" onclick="cancelStaffEdit()">編集をやめる</button>
+      </div>
+    </div>
+    <div class="nav"><button class="ghost" onclick="go(2)">← 戻る</button><span class="spacer"></span><button class="red big" onclick="generate()">シフトを自動生成 ♡</button></div>
+  </div>
+
+  <!-- STEP 4 -->
+  <div class="card hide" data-panel="4">
+    <div class="printtitle" id="printTitle"></div>
+    <h2 class="noprint">④ できあがり♪</h2>
+    <p class="sub noprint">⚠が付いた日は確認が必要です（希望休はかならず守られています）。</p>
+    <div class="result-actions noprint">
+      <button class="ghost sm" onclick="go(3)">← スタッフを直す</button>
+      <button class="ghost sm" onclick="generate()">↻ もう一度生成</button>
+      <button class="ghost sm" onclick="openRules()">⚙ 警告ルール</button>
+      <span style="flex:1"></span>
+      <button class="sm" onclick="saveLocal()">保存</button>
+      <button class="sm" onclick="loadLocal()">読込</button>
+      <button class="sm" onclick="exportJSON()">JSON書出</button>
+      <button class="sm" onclick="document.getElementById('importFile').click()">JSON読込</button>
+      <input type="file" id="importFile" accept=".json" style="display:none" onchange="importJSON(event)">
+      <button class="red sm" onclick="window.print()">🖨 印刷</button>
+    </div>
+    <div id="rulePanel" class="addbox hide noprint">
+      <h3>警告ルール（生成は止めず、該当日に印を付けます）</h3>
+      <div class="row">
+        <div class="field"><label>1日あたり最低人数</label><input type="number" id="ruleMin" min="0" value="1"></div>
+        <div class="field"><label>連勤上限（日）</label><input type="number" id="ruleStreak" min="1" value="6"></div>
+        <label class="chk" style="margin-top:20px"><input type="checkbox" id="ruleYaku" checked> 薬剤師の常時在籍を確認</label>
+        <button class="red sm" onclick="generate()" style="margin-top:14px">反映して再生成</button>
+      </div>
+    </div>
+    <div class="viewtabs noprint">
+      <button class="viewtab on" id="tabCal" onclick="switchView('cal')">📅 カレンダー</button>
+      <button class="viewtab" id="tabList" onclick="switchView('list')">📋 一覧表</button>
+    </div>
+    <div id="calArea"></div>
+    <div id="listArea" class="hide"></div>
+    <div class="legend">職種色：<span class="tag yaku">薬剤師</span> <span class="tag jimu">事務員</span> <span class="tag other">その他</span>　／　枠名の <span style="color:var(--half)">½</span> は半休枠</div>
+    <div class="legend" id="slotLegend"></div>
+    <div id="warnArea"></div>
+    <div class="countbar" id="countBar"></div>
+  </div>
+
+</div>
+
+<script>
+const WD=["日","月","火","水","木","金","土"];
+const ROLE={yaku:"薬剤師",jimu:"事務員",other:"その他"};
+let slots=[], staff=[], grid=null, current=1;
+let editSlot=-1, editStaff=-1;
+
+function go(n){
+  current=n;
+  document.querySelectorAll("[data-panel]").forEach(p=>p.classList.toggle("hide",+p.dataset.panel!==n));
+  document.querySelectorAll(".step").forEach(s=>{const v=+s.dataset.s;s.classList.toggle("active",v===n);s.classList.toggle("done",v<n);});
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
+function buildPick(container,initialOn,redStyle){
+  container.innerHTML="";
+  WD.forEach((w,i)=>{
+    const l=document.createElement("label");l.dataset.v=i;
+    l.innerHTML=`<input type="checkbox" value="${i}">${w}`;
+    const cb=l.querySelector("input");cb.checked=initialOn;
+    const sync=()=>l.classList.toggle(redStyle?"off-on":"on",cb.checked);sync();
+    l.addEventListener("click",e=>{e.preventDefault();cb.checked=!cb.checked;sync();});
+    container.appendChild(l);
+  });
+}
+function readPick(container){return [...container.querySelectorAll("input:checked")].map(c=>+c.value);}
+function setPick(container,arr){container.querySelectorAll("label").forEach(l=>{const on=arr.includes(+l.dataset.v);l.querySelector("input").checked=on;l.classList.toggle(container.id==="closedDays"?"off-on":"on",on);});}
+buildPick(document.getElementById("stDays"),true,false);
+buildPick(document.getElementById("closedDays"),false,true);
+
+const now=new Date();
+const nm=new Date(now.getFullYear(),now.getMonth()+1,1);
+document.getElementById("year").value=nm.getFullYear();
+document.getElementById("month").value=nm.getMonth()+1;
+
+/* ---------- time slider helpers ---------- */
+// slider value 0..96 => quarter-hours; format to "H:MM"
+function slotToTime(v){const m=v*15;const h=Math.floor(m/60);const mm=m%60;return h+":"+String(mm).padStart(2,"0");}
+function timeToSlot(str){
+  if(!str||str.indexOf(":")<0)return null;
+  const [h,m]=str.split(":").map(Number);
+  if(isNaN(h)||isNaN(m))return null;
+  return Math.round((h*60+m)/15);
+}
+function syncSlider(){
+  const sEl=document.getElementById("slotStart"), eEl=document.getElementById("slotEnd");
+  let s=+sEl.value, e=+eEl.value;
+  if(s>e){[s,e]=[e,s];} // keep start<=end visually for fill
+  document.getElementById("timeStart").textContent=slotToTime(Math.min(+sEl.value,+eEl.value));
+  document.getElementById("timeEnd").textContent=slotToTime(Math.max(+sEl.value,+eEl.value));
+  const lo=Math.min(+sEl.value,+eEl.value)/96*100, hi=Math.max(+sEl.value,+eEl.value)/96*100;
+  const fill=document.getElementById("sliderFill");
+  fill.style.left=lo+"%"; fill.style.width=(hi-lo)+"%";
+}
+document.getElementById("slotStart").addEventListener("input",syncSlider);
+document.getElementById("slotEnd").addEventListener("input",syncSlider);
+function setSlider(timeStr){
+  const def=timeStr?timeStr.split("-"):null;
+  let s=34,e=70; // 8:30 - 17:30
+  if(def&&def.length===2){const a=timeToSlot(def[0]),b=timeToSlot(def[1]);if(a!=null)s=a;if(b!=null)e=b;}
+  document.getElementById("slotStart").value=s;
+  document.getElementById("slotEnd").value=e;
+  syncSlider();
+}
+function readSliderTime(){
+  const s=Math.min(+document.getElementById("slotStart").value,+document.getElementById("slotEnd").value);
+  const e=Math.max(+document.getElementById("slotStart").value,+document.getElementById("slotEnd").value);
+  if(s===e)return "";
+  return slotToTime(s)+"-"+slotToTime(e);
+}
+setSlider("8:30-17:30");
+
+/* ---------- slots (add + edit) ---------- */
+function commitSlot(){
+  const name=document.getElementById("slotName").value.trim();
+  if(!name){alert("枠の名称を入力してください");return;}
+  const obj={name,time:readSliderTime(),need:+document.getElementById("slotNeed").value||1,half:document.getElementById("slotHalf").checked};
+  if(editSlot>=0){slots[editSlot]=obj;editSlot=-1;}else{slots.push(obj);}
+  resetSlotForm();renderSlots();
+}
+function editSlotRow(i){
+  editSlot=i;const s=slots[i];
+  document.getElementById("slotName").value=s.name;
+  setSlider(s.time||"8:30-17:30");
+  document.getElementById("slotNeed").value=s.need;
+  document.getElementById("slotHalf").checked=!!s.half;
+  document.getElementById("slotBoxTitle").textContent="枠を編集";
+  document.getElementById("slotAddBtn").textContent="保存";
+  document.getElementById("slotCancelBtn").classList.remove("hide");
+  document.getElementById("slotBox").classList.add("editing");
+  document.getElementById("slotName").focus();
+}
+function cancelSlotEdit(){editSlot=-1;resetSlotForm();}
+function resetSlotForm(){
+  document.getElementById("slotName").value="";setSlider("8:30-17:30");
+  document.getElementById("slotNeed").value=1;document.getElementById("slotHalf").checked=false;
+  document.getElementById("slotBoxTitle").textContent="枠を追加";
+  document.getElementById("slotAddBtn").textContent="＋ 追加";
+  document.getElementById("slotCancelBtn").classList.add("hide");
+  document.getElementById("slotBox").classList.remove("editing");
+}
+function delSlot(i){if(editSlot===i)cancelSlotEdit();slots.splice(i,1);renderSlots();}
+function renderSlots(){
+  const el=document.getElementById("slotList");
+  if(!slots.length){el.innerHTML='<div class="empty-note">まだ枠がありません。下のフォームから追加してください。</div>';return;}
+  el.innerHTML="";
+  slots.forEach((s,i)=>{
+    const d=document.createElement("div");d.className="slot-item";
+    d.innerHTML=`<span class="tag">${s.name}</span>${s.half?'<span class="tag half">½ 半休</span>':''}<span class="hint">${s.time||"時間未設定"} ／ 必要 ${s.need}名</span><span style="flex:1"></span><button class="ghost tiny" onclick="editSlotRow(${i})">編集</button><button class="ghost tiny" onclick="delSlot(${i})">削除</button>`;
+    el.appendChild(d);
+  });
+}
+
+/* ---------- staff (add + edit) ---------- */
+function commitStaff(){
+  const name=document.getElementById("stName").value.trim();
+  if(!name){alert("氏名を入力してください");return;}
+  const days=readPick(document.getElementById("stDays"));
+  const off=document.getElementById("stOff").value.split(",").map(x=>parseInt(x.trim())).filter(x=>!isNaN(x));
+  const obj={name,role:document.getElementById("stRole").value,days:days.length?days:[0,1,2,3,4,5,6],off,target:+document.getElementById("stTarget").value||0};
+  if(editStaff>=0){staff[editStaff]=obj;editStaff=-1;}else{staff.push(obj);}
+  resetStaffForm();renderStaff();
+}
+function editStaffRow(i){
+  editStaff=i;const s=staff[i];
+  document.getElementById("stName").value=s.name;
+  document.getElementById("stRole").value=s.role;
+  document.getElementById("stTarget").value=s.target;
+  document.getElementById("stOff").value=s.off.join(",");
+  setPick(document.getElementById("stDays"),s.days);
+  document.getElementById("staffBoxTitle").textContent="スタッフを編集";
+  document.getElementById("staffAddBtn").textContent="保存";
+  document.getElementById("staffCancelBtn").classList.remove("hide");
+  document.getElementById("staffBox").classList.add("editing");
+  document.getElementById("stName").focus();
+  document.getElementById("staffBox").scrollIntoView({behavior:"smooth",block:"center"});
+}
+function cancelStaffEdit(){editStaff=-1;resetStaffForm();}
+function resetStaffForm(){
+  document.getElementById("stName").value="";document.getElementById("stOff").value="";
+  document.getElementById("stRole").value="yaku";document.getElementById("stTarget").value=20;
+  setPick(document.getElementById("stDays"),[0,1,2,3,4,5,6]);
+  document.getElementById("staffBoxTitle").textContent="スタッフを追加";
+  document.getElementById("staffAddBtn").textContent="＋ このスタッフを追加";
+  document.getElementById("staffCancelBtn").classList.add("hide");
+  document.getElementById("staffBox").classList.remove("editing");
+}
+function delStaff(i){if(editStaff===i)cancelStaffEdit();staff.splice(i,1);renderStaff();}
+function renderStaff(){
+  const tb=document.querySelector("#staffTable tbody");tb.innerHTML="";
+  document.getElementById("staffEmpty").style.display=staff.length?"none":"block";
+  staff.forEach((s,i)=>{
+    const tr=document.createElement("tr");
+    tr.innerHTML=`<td>${s.name}</td><td><span class="tag ${s.role}">${ROLE[s.role]}</span></td><td>${s.days.map(d=>WD[d]).join("")}</td><td><div class="chips">${s.off.map(d=>`<span class="chip">${d}日</span>`).join("")||'―'}</div></td><td>${s.target}日</td><td style="white-space:nowrap"><button class="ghost tiny" onclick="editStaffRow(${i})">編集</button> <button class="ghost tiny" onclick="delStaff(${i})">削除</button></td>`;
+    tb.appendChild(tr);
+  });
+}
+
+/* ---------- generation ---------- */
+function generate(){
+  if(!slots.length){alert("シフト枠を1つ以上登録してください");go(2);return;}
+  if(!staff.length){alert("スタッフを1人以上登録してください");go(3);return;}
+  const year=+document.getElementById("year").value, month=+document.getElementById("month").value;
+  const closed=readPick(document.getElementById("closedDays"));
+  const daysInMonth=new Date(year,month,0).getDate();
+  const cnt=staff.map(()=>0), lastDay=staff.map(()=>-2);  // cnt counts in days (half=0.5)
+  grid={};
+  for(let d=1;d<=daysInMonth;d++){
+    const wd=new Date(year,month-1,d).getDay();
+    if(closed.includes(wd)){grid[d]=null;continue;}
+    grid[d]={};
+    let avail=staff.map((s,idx)=>idx).filter(idx=>staff[idx].days.includes(wd)&&!staff[idx].off.includes(d));
+    slots.forEach((slot,si)=>{
+      grid[d][si]=[];
+      const w=slot.half?0.5:1;
+      for(let n=0;n<slot.need;n++){
+        if(!avail.length)break;
+        avail.sort((a,b)=>{
+          if(cnt[a]!==cnt[b])return cnt[a]-cnt[b];
+          const ya=(lastDay[a]===d-1)?1:0,yb=(lastDay[b]===d-1)?1:0;
+          if(ya!==yb)return ya-yb;
+          return (staff[b].target-cnt[b])-(staff[a].target-cnt[a]);
+        });
+        const pick=avail.shift();grid[d][si].push(pick);cnt[pick]+=w;lastDay[pick]=d;
+      }
+    });
+  }
+  go(4);
+  lastCtx={year,month,closed,daysInMonth};
+  flaggedDays=new Set();
+  renderCalendar(year,month,closed,daysInMonth);
+  checkWarnings(year,month,daysInMonth);
+  renderList(year,month,closed,daysInMonth);
+  applyFlags();
+  renderCounts(cnt);
+  switchView(currentView);
+  document.getElementById("printTitle").textContent=`${year}年${month}月 シフト表`;
+}
+
+let lastCtx=null, flaggedDays=new Set(), currentView="cal";
+
+function switchView(v){
+  currentView=v;
+  document.getElementById("calArea").classList.toggle("hide",v!=="cal");
+  document.getElementById("listArea").classList.toggle("hide",v!=="list");
+  document.getElementById("tabCal").classList.toggle("on",v==="cal");
+  document.getElementById("tabList").classList.toggle("on",v==="list");
+}
+
+// slot color palette (cycled by slot index)
+const SLOT_COLORS=[
+  {bg:"#ffe1a8",fg:"#9a6a12"}, // amber (早番)
+  {bg:"#bfe3ff",fg:"#2c6da3"}, // sky (遅番)
+  {bg:"#c9f0d8",fg:"#2f8f5b"}, // green
+  {bg:"#e6d4ff",fg:"#7a4fc0"}, // lavender
+  {bg:"#ffd0e4",fg:"#c14077"}, // pink
+  {bg:"#ffd9c2",fg:"#bf6a35"}, // peach
+];
+function slotColor(si){return SLOT_COLORS[si%SLOT_COLORS.length];}
+
+function renderList(year,month,closed,daysInMonth){
+  // Excel-style matrix: rows = staff, columns = days
+  let head='<tr><th class="mx-name">氏名</th>';
+  for(let d=1;d<=daysInMonth;d++){
+    const wd=new Date(year,month-1,d).getDay();
+    const cls=[wd===0?"sun":"",wd===6?"sat":"",grid[d]===null?"cday":""].filter(Boolean).join(" ");
+    head+=`<th class="mx-day ${cls}" data-col="${d}">${d}<span class="mx-wd">${WD[wd]}</span></th>`;
+  }
+  head+='</tr>';
+
+  let bodyRows="";
+  staff.forEach((s,idx)=>{
+    let row=`<tr><td class="mx-name"><span class="pp ${s.role}">${s.name}</span></td>`;
+    for(let d=1;d<=daysInMonth;d++){
+      const wd=new Date(year,month-1,d).getDay();
+      if(grid[d]===null){row+=`<td class="mx-cell closed" data-col="${d}">休</td>`;continue;}
+      // find which slot this staff is in that day
+      let label="",style="",half=false,colored=false;
+      slots.forEach((slot,si)=>{
+        if((grid[d][si]||[]).includes(idx)){
+          label=slot.name; half=slot.half;
+          const c=slotColor(si); style=`background:${c.bg};color:${c.fg};`; colored=true;
+        }
+      });
+      const cls=[wd===0?"sun":"",wd===6?"sat":""].filter(Boolean).join(" ");
+      row+=`<td class="mx-cell ${cls} ${colored?'on':''}" data-col="${d}" style="${style}">${label}${half?'<span class="mx-half">½</span>':''}</td>`;
+    }
+    row+='</tr>';
+    bodyRows+=row;
+  });
+
+  const html=`<div class="mxwrap"><table class="mx"><thead>${head}</thead><tbody>${bodyRows||'<tr><td class="mx-name" colspan="99">スタッフがいません</td></tr>'}</tbody></table></div>`;
+  document.getElementById("listArea").innerHTML=html;
+  // slot color legend
+  const leg=slots.map((slot,si)=>{const c=slotColor(si);return `<span class="tag" style="background:${c.bg};color:${c.fg}">${slot.name}${slot.half?' ½':''}</span>`;}).join(" ");
+  document.getElementById("slotLegend").innerHTML="一覧表の枠色： "+leg+"　／　休＝定休日";
+}
+
+function applyFlags(){
+  flaggedDays.forEach(d=>{
+    const td=document.querySelector(`.cal td[data-day="${d}"]`);if(td)td.classList.add("flag");
+    document.querySelectorAll(`.mx [data-col="${d}"]`).forEach(c=>c.classList.add("flagcol"));
+  });
+}
+
+function renderCalendar(year,month,closed,daysInMonth){
+  const first=new Date(year,month-1,1).getDay();
+  let html='<table class="cal"><thead><tr>'+WD.map(w=>`<th>${w}</th>`).join("")+'</tr></thead><tbody><tr>';
+  for(let i=0;i<first;i++)html+='<td class="empty"></td>';
+  let col=first;
+  for(let d=1;d<=daysInMonth;d++){
+    const wd=new Date(year,month-1,d).getDay();
+    const cls=[wd===0?"sun":"",wd===6?"sat":""].filter(Boolean).join(" ");
+    if(grid[d]===null){
+      html+=`<td class="${cls}"><div class="dnum">${d}</div><div class="assign hint">定休</div></td>`;
+    }else{
+      let body="";
+      slots.forEach((slot,si)=>{
+        const names=(grid[d][si]||[]).map(idx=>`<span class="pp ${staff[idx].role}">${staff[idx].name}</span>`).join("、")||'<span class="hint">―</span>';
+        body+=`<div class="slot-line"><span class="slot-name ${slot.half?'half':''}">${slot.name}</span> ${names}</div>`;
+      });
+      html+=`<td class="${cls}" data-day="${d}"><div class="dnum">${d}</div><div class="assign">${body}</div></td>`;
+    }
+    col++;
+    if(col===7&&d<daysInMonth){html+='</tr><tr>';col=0;}
+  }
+  while(col<7&&col!==0){html+='<td class="empty"></td>';col++;}
+  html+='</tr></tbody></table>';
+  document.getElementById("calArea").innerHTML=html;
+}
+
+function checkWarnings(year,month,daysInMonth){
+  const minN=+document.getElementById("ruleMin").value||0;
+  const streakMax=+document.getElementById("ruleStreak").value||99;
+  const checkYaku=document.getElementById("ruleYaku").checked;
+  const warns=[];
+  for(let d=1;d<=daysInMonth;d++){
+    if(grid[d]===null)continue;
+    const all=Object.values(grid[d]).flat();
+    if(all.length<minN){warns.push(`${d}日：人員${all.length}名（最低${minN}名を下回る）`);flagDay(d);}
+    if(checkYaku&&!all.some(idx=>staff[idx].role==="yaku")){warns.push(`${d}日：薬剤師が不在`);flagDay(d);}
+  }
+  staff.forEach((s,idx)=>{
+    let run=0,start=0;
+    for(let d=1;d<=daysInMonth;d++){
+      const worked=grid[d]&&Object.values(grid[d]).flat().includes(idx);
+      if(worked){if(run===0)start=d;run++;}
+      else{if(run>streakMax)warns.push(`${s.name}：${start}〜${d-1}日が${run}連勤（上限${streakMax}日超）`);run=0;}
+    }
+    if(run>streakMax)warns.push(`${s.name}：${start}〜${daysInMonth}日が${run}連勤（上限${streakMax}日超）`);
+  });
+  document.getElementById("warnArea").innerHTML=warns.length?`<div class="warnbox"><h3>⚠ ${warns.length}件の確認ポイント</h3><ul>${warns.map(w=>`<li>${w}</li>`).join("")}</ul></div>`:'<p class="ok-msg">✓ 警告ルールの違反はありません。</p>';
+}
+function flagDay(d){flaggedDays.add(d);}
+function renderCounts(cnt){document.getElementById("countBar").textContent="勤務日数： "+staff.map((s,i)=>`${s.name} ${cnt[i]}日（希望${s.target||0}）`).join("　／　");}
+function openRules(){document.getElementById("rulePanel").classList.toggle("hide");}
+
+/* ---------- persistence ---------- */
+function snapshot(){return{year:+document.getElementById("year").value,month:+document.getElementById("month").value,closed:readPick(document.getElementById("closedDays")),ruleMin:+document.getElementById("ruleMin").value,ruleStreak:+document.getElementById("ruleStreak").value,ruleYaku:document.getElementById("ruleYaku").checked,slots,staff,grid};}
+function restore(s){
+  document.getElementById("year").value=s.year;document.getElementById("month").value=s.month;
+  document.getElementById("ruleMin").value=s.ruleMin;document.getElementById("ruleStreak").value=s.ruleStreak;document.getElementById("ruleYaku").checked=s.ruleYaku!==false;
+  setPick(document.getElementById("closedDays"),s.closed||[]);
+  slots=(s.slots||[]).map(x=>({half:false,...x}));
+  staff=(s.staff||[]).map(x=>({role:x.role||"yaku",...x}));
+  grid=s.grid||null;
+  renderSlots();renderStaff();
+  if(grid){
+    const dim=new Date(s.year,s.month,0).getDate();go(4);
+    flaggedDays=new Set();
+    renderCalendar(s.year,s.month,s.closed||[],dim);checkWarnings(s.year,s.month,dim);
+    renderList(s.year,s.month,s.closed||[],dim);applyFlags();
+    const cnt=staff.map((_,i)=>{let c=0;Object.values(grid).forEach(g=>{if(!g)return;slots.forEach((sl,si)=>{if((g[si]||[]).includes(i))c+=sl.half?0.5:1;});});return c;});
+    renderCounts(cnt);switchView(currentView);document.getElementById("printTitle").textContent=`${s.year}年${s.month}月 シフト表`;
+  }else{go(1);}
+}
+function saveLocal(){localStorage.setItem("pharmashift",JSON.stringify(snapshot()));alert("保存しました");}
+function loadLocal(){const raw=localStorage.getItem("pharmashift");if(!raw){alert("保存データがありません");return;}restore(JSON.parse(raw));}
+function exportJSON(){const s=snapshot();const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:"application/json"}));a.download=`pharmashift_${s.year}_${s.month}.json`;a.click();}
+function importJSON(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=ev=>{try{restore(JSON.parse(ev.target.result));}catch(err){alert("読込失敗: "+err.message);}};r.readAsText(f);e.target.value="";}
+
+renderSlots();renderStaff();go(1);
+</script>
+</body>
+</html>
